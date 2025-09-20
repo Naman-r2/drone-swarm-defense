@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.sqlite3
+*.db
+
+# Virtual environment
+venv/
+env/
+
+# FastAPI / backend logs
+*.log
+
+# Node.js / React
+node_modules/
+dist/
+build/
+
+# OS / IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Python notebooks checkpoints
+.ipynb_checkpoints/
+
+# Coverage / test
+.coverage
+.pytest_cache/
+htmlcov/
