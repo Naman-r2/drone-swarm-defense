@@ -1,102 +1,93 @@
-#  Drone Swarm Project
+# Vajra
 
-The **Drone Swarm Project** is a simulation and coordination platform designed to study, visualize, and optimize swarm intelligence in autonomous drones.  
-It enables real-time simulation of cooperative strategies for drone fleets, including defense, asset protection, and adversarial engagements.  
-The project combines **FastAPI** (backend for swarm logic and APIs) and **React.js** (frontend for interactive visualization) in a modular architecture.  
+Vajra is a real-time drone swarm simulation with a live dashboard. A FastAPI backend runs the simulation loop and streams the world state over a WebSocket; a React frontend draws the map and shows metrics, logs and coordination data as the run unfolds.
 
----
+It is a study project for comparing rule-based swarm coordination strategies: the same scenario can be run at three coordination levels and the outcome compared through the recorded metrics.
 
-## 🛠 Tech Stack
+## How it works
 
-### Backend
-- FastAPI
-- Python (Asyncio, WebSockets)
-- Simulation & Swarm Coordination Algorithms
+- The frontend opens a WebSocket to `/simulation` and sends commands (`start`, `pause`, `resume`, `reset`).
+- The backend advances the simulation at roughly 60 ticks per second and sends a full state snapshot after every tick: drones, ground assets, visual events, metrics, an event log and the current coordination pairs.
+- Coordination level and playback speed are changed through small REST endpoints.
+- When a run is reset, a summary row is appended to `backend/simulation_results.csv` (git-ignored).
 
-### Frontend
-- React.js (with Vite)
-- Tailwind CSS
-- Recharts (data visualization)
-- Framer Motion (animations)
+### Coordination levels
 
----
+All three levels are rule-based; no model is trained or called.
 
-##  Features
-- Real-time drone swarm simulation and visualization  
-- Configurable swarm parameters (speed, range, coordination strategy)  
-- Enemy drone detection and engagement logic  
-- Dashboard with charts and logs for swarm activity  
-- WebSocket-based live updates between backend and frontend  
-- Modular architecture for extending swarm strategies  
+| Level | Behaviour |
+|-------|-----------|
+| Basic | Each friendly drone reacts to whichever opposing drone is nearest. |
+| Normal | Drones prioritise opposing drones that are closing on a ground asset, without coordinating with each other. |
+| Advanced | The swarm splits into guardians that stay near the assets and hunters that are allocated one-to-one by estimated time to intercept. Simulated data-link messages appear in the communication panel. |
 
----
+## Tech stack
 
-##  Project Structure
-/
-├── backend/
-│ ├── api/ # FastAPI route handlers
-│ ├── simulation/ # Core swarm coordination & logic
-│ ├── models/ # Data structures (Pydantic)
-│ ├── services/ # Simulation manager, WebSocket services
-│ ├── utils/ # Helper functions
-│ ├── main.py # FastAPI entrypoint
-│ └── requirements.txt # Backend dependencies
-│
-├── frontend/
-│ ├── src/
-│ │ ├── components/ # React components (Drone, SimulationScreen, Dashboard, etc.)
-│ │ ├── pages/ # Views/screens
-│ │ ├── assets/ # Images, icons, etc.
-│ │ └── App.jsx # Main app entry
-│ ├── public/ # Static files
-│ ├── tailwind.config.js # Tailwind setup
-│ └── package.json # Frontend dependencies
-│
-└── README.md # Project documentation
+- **Backend:** Python, FastAPI, WebSockets, Pydantic, NumPy
+- **Frontend:** React 19 (Create React App), Tailwind CSS 3
 
+## Project structure
 
-### Backend Setup
+```
+backend/
+  main.py                      FastAPI app and CORS setup
+  api/
+    simulation_endpoints.py    WebSocket loop and scenario list
+    config_endpoints.py        World size, speed and coordination level
+  core/config.py               Simulation constants
+  manager/simulation_manager.py  World state, update loop, metrics, CSV export
+  services/
+    ai_service.py              The three coordination strategies
+    physics_service.py         Movement and intercept maths
+    scenario_service.py        Scenario presets and custom force generation
+  schemas/                     Pydantic models
+frontend/
+  src/
+    App.js                     Dashboard layout
+    hooks/useSimulation.js     WebSocket client with auto-reconnect
+    components/                Map, control panel, metrics, logs
+    assets/                    Sprites
+```
+
+## Running it
+
+You need Python 3.10+ and Node.js 18+.
+
+**Backend**
 
 ```bash
 cd backend
 python -m venv venv
-source venv/bin/activate        # On Windows: venv\Scripts\activate
+venv\Scripts\activate          # macOS/Linux: source venv/bin/activate
 pip install -r requirements.txt
 uvicorn main:app --reload
 ```
 
+The API runs on http://localhost:8000, with interactive docs at http://localhost:8000/docs.
 
-
-### Frontend Setup
+**Frontend**
 
 ```bash
 cd frontend
 npm install
-npm run dev
+npm start
 ```
 
+The dashboard opens on http://localhost:3000. The backend URL is currently hardcoded to `localhost:8000`.
 
+## API
 
-## API Documentation
+| Method | Path | Purpose |
+|--------|------|---------|
+| WS | `/simulation` | Command channel and state stream |
+| GET | `/api/scenarios` | List scenario presets |
+| GET | `/config/world` | World width and height |
+| POST | `/config/speed` | Set the speed multiplier, body `{"multiplier": 2}` |
+| POST | `/config/ai_level` | Set the coordination level, body `{"level": "advanced"}` |
 
-After starting the backend, visit:
+## Known limitations
 
- http://localhost:8000/docs
-
-This provides a full list of API endpoints and testable documentation via Swagger UI.
-
-
-
-## Development Workflow
-
-Backend initializes swarm simulation and exposes APIs.
-
-Frontend dashboard connects via WebSocket to stream drone state updates.
-
-Drones are visualized on a 2D simulation screen.
-
-Enemy drones and assets appear, triggering coordination logic.
-
-Simulation events are logged and displayed in real-time charts.
-
-Developers can tweak parameters and re-run simulations instantly.
+- The dashboard starts runs from custom drone counts only. The scenario presets are listed by the API but cannot be started yet.
+- Speed and coordination level are global to the server, so they are shared by every connected browser tab.
+- The simulation clock follows wall-clock time, so it keeps counting while a run is paused.
+- There are no automated tests.
